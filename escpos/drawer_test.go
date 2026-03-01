@@ -68,3 +68,35 @@ func TestDrawerValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestRealtimeDrawerKick(t *testing.T) {
+	tests := []struct {
+		name string
+		got  Cmd
+		want []byte
+	}{
+		{
+			name: "RealtimeKickPin2",
+			got:  RealtimeDrawerKick(DrawerPin2),
+			want: []byte{DLE, DC4, 0x01, 0x00, 0x00},
+		},
+		{
+			name: "RealtimeKickPin5",
+			got:  RealtimeDrawerKick(DrawerPin5),
+			want: []byte{DLE, DC4, 0x01, 0x00, 0x01},
+		},
+		{
+			name: "RealtimeKickInvalidPinDefaultsToPin2",
+			got:  RealtimeDrawerKick(DrawerPin(9)),
+			want: []byte{DLE, DC4, 0x01, 0x00, 0x00},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if !bytes.Equal(tt.got.Bytes(), tt.want) {
+				t.Fatalf("%s = %v, want %v", tt.name, tt.got.Bytes(), tt.want)
+			}
+		})
+	}
+}

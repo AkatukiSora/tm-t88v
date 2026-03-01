@@ -8,6 +8,10 @@ func SetPrintMode(mode byte) Cmd {
 	return Cmd{ESC, '!', mode}
 }
 
+func SelectFont(font Font) Cmd {
+	return Cmd{ESC, 'M', byte(font)}
+}
+
 func SetAlignment(alignment Alignment) Cmd {
 	if alignment < AlignLeft || alignment > AlignRight {
 		alignment = AlignLeft
