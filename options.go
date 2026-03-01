@@ -18,12 +18,15 @@ const (
 	defaultUSBOutEndpoint     = 0x01
 	defaultUSBInEndpoint      = 0x82
 	defaultUSBTransferTimeout = 5 * time.Second
+	defaultPaperWidth         = 576
 )
 
 // config holds configuration for the printer connection.
 type config struct {
 	bufferSize         int
 	textEncoding       string
+	paperWidth         int
+	dithering          bool
 	usbVID             uint16
 	usbPID             uint16
 	usbConfigNumber    int
@@ -39,6 +42,7 @@ func defaultConfig() *config {
 	return &config{
 		bufferSize:         defaultBufferSize,
 		textEncoding:       defaultTextEncoding,
+		paperWidth:         defaultPaperWidth,
 		usbVID:             defaultUSBVID,
 		usbPID:             defaultUSBPID,
 		usbConfigNumber:    defaultUSBConfigNumber,
@@ -128,5 +132,24 @@ func WithUSBTransferTimeout(timeout time.Duration) Option {
 		if timeout >= 0 {
 			c.usbTransferTimeout = timeout
 		}
+	}
+}
+
+// WithPaperWidth sets the maximum paper width in dots used when converting
+// image.Image to raster data via PrintImage. Default is 576 (80mm at 203 dpi).
+func WithPaperWidth(dots int) Option {
+	return func(c *config) {
+		if dots > 0 {
+			c.paperWidth = dots
+		}
+	}
+}
+
+// WithDithering controls whether Floyd-Steinberg dithering is used when
+// converting image.Image to raster data via PrintImage. Default is false
+// (threshold-based conversion).
+func WithDithering(enabled bool) Option {
+	return func(c *config) {
+		c.dithering = enabled
 	}
 }

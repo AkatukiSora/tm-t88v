@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"image"
 	"io"
 	"math"
 	"strings"
@@ -24,8 +25,10 @@ const (
 )
 
 type Printer struct {
-	transport Transport
-	encoder   encoding.Encoder
+	transport  Transport
+	encoder    encoding.Encoder
+	paperWidth int
+	dithering  bool
 }
 
 func New(transport Transport, opts ...Option) (*Printer, error) {
@@ -48,7 +51,7 @@ func New(transport Transport, opts ...Option) (*Printer, error) {
 		return nil, fmt.Errorf("create printer encoder %q: %w", encName, err)
 	}
 
-	return &Printer{transport: transport, encoder: enc}, nil
+	return &Printer{transport: transport, encoder: enc, paperWidth: cfg.paperWidth, dithering: cfg.dithering}, nil
 }
 
 func Open(path string, opts ...Option) (*Printer, error) {
@@ -168,6 +171,41 @@ func (p *Printer) PartialCut() error {
 
 func (p *Printer) OpenDrawer() error {
 	return p.writeCommand(escpos.PulseDrawer(escpos.DrawerPin2, defaultOpenDrawerOnTime, defaultOpenDrawerOffTime).Bytes())
+}
+
+func (p *Printer) SetFont(f escpos.Font) error {
+	return p.writeCommand(escpos.SelectFont(f).Bytes())
+}
+
+func (p *Printer) FeedAndCut() error {
+	if err := p.Feed(3); err != nil {
+		return err
+	}
+	return p.Cut()
+}
+
+// PrintImage converts an image.Image to a raster image and prints it.
+// It uses the paper width and dithering settings configured via WithPaperWidth and WithDithering.
+func (p *Printer) PrintImage(img image.Image) error {
+	if img == nil {
+		return errors.New("print image: nil image")
+	}
+
+	r, err := imaging.ToRaster(img, imaging.ConvertOptions{
+		MaxWidth: p.paperWidth,
+		Dither:   p.dithering,
+	})
+	if err != nil {
+		return fmt.Errorf("convert image to raster: %w", err)
+	}
+
+	return p.PrintImageFromRaster(r, escpos.ImageModeNormal)
+}
+
+// OpenDrawerPin kicks the cash drawer using the specified pin.
+// Use escpos.DrawerPin2 or escpos.DrawerPin5 to select the connector pin.
+func (p *Printer) OpenDrawerPin(pin escpos.DrawerPin) error {
+	return p.writeCommand(escpos.PulseDrawer(pin, defaultOpenDrawerOnTime, defaultOpenDrawerOffTime).Bytes())
 }
 
 func (p *Printer) Status() (Status, error) {

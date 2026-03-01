@@ -3,6 +3,7 @@ package tmt88v
 import (
 	"bytes"
 	"errors"
+	"image"
 	"io"
 	"os"
 	"path/filepath"
@@ -309,5 +310,100 @@ func TestPrinterLifecycleAndWriteErrors(t *testing.T) {
 	}
 	if err := p2.Init(); !errors.Is(err, io.ErrShortWrite) {
 		t.Fatalf("Init short write: got %v, want wrapped %v", err, io.ErrShortWrite)
+	}
+}
+
+func TestPrinterNewMethodsExist(t *testing.T) {
+	transport := &mockPrinterTransport{}
+	p, err := New(transport)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	if err := p.SetFont(escpos.FontA); err != nil {
+		t.Fatalf("SetFont: %v", err)
+	}
+}
+
+func TestPrinterSetFont(t *testing.T) {
+	transport := &mockPrinterTransport{}
+	p, err := New(transport)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	if err := p.SetFont(escpos.FontB); err != nil {
+		t.Fatalf("SetFont: %v", err)
+	}
+
+	want := escpos.SelectFont(escpos.FontB).Bytes()
+	if got := transport.allWrites(); !bytes.Equal(got, want) {
+		t.Fatalf("SetFont writes: got %v, want %v", got, want)
+	}
+}
+
+func TestPrinterFeedAndCut(t *testing.T) {
+	transport := &mockPrinterTransport{}
+	p, err := New(transport)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	if err := p.FeedAndCut(); err != nil {
+		t.Fatalf("FeedAndCut: %v", err)
+	}
+
+	// FeedAndCut = Feed(3) + Cut(); verify non-empty output
+	if len(transport.allWrites()) == 0 {
+		t.Fatal("FeedAndCut: no bytes written")
+	}
+}
+
+func TestPrinterPrintImage(t *testing.T) {
+	transport := &mockPrinterTransport{}
+	p, err := New(transport)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	img := image.NewGray(image.Rect(0, 0, 4, 4))
+	if err := p.PrintImage(img); err != nil {
+		t.Fatalf("PrintImage: %v", err)
+	}
+
+	if len(transport.allWrites()) == 0 {
+		t.Fatal("PrintImage: no bytes written")
+	}
+}
+
+func TestPrinterOpenDrawerPin(t *testing.T) {
+	transport := &mockPrinterTransport{}
+	p, err := New(transport)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	if err := p.OpenDrawerPin(escpos.DrawerPin5); err != nil {
+		t.Fatalf("OpenDrawerPin: %v", err)
+	}
+
+	want := escpos.PulseDrawer(escpos.DrawerPin5, defaultOpenDrawerOnTime, defaultOpenDrawerOffTime).Bytes()
+	if got := transport.allWrites(); !bytes.Equal(got, want) {
+		t.Fatalf("OpenDrawerPin writes: got %v, want %v", got, want)
+	}
+}
+
+func TestPrinterWithPaperWidthAndDithering(t *testing.T) {
+	// verify options are accepted without error
+	transport := &mockPrinterTransport{}
+	p, err := New(transport, WithPaperWidth(384), WithDithering(true))
+	if err != nil {
+		t.Fatalf("New with options: %v", err)
+	}
+
+	if p.paperWidth != 384 {
+		t.Fatalf("paperWidth: got %d, want 384", p.paperWidth)
+	}
+	if !p.dithering {
+		t.Fatal("dithering: expected true")
 	}
 }
