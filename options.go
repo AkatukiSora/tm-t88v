@@ -1,8 +1,13 @@
 package tmt88v
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 const defaultBufferSize = 4096
+
+const defaultTextEncoding = "shift_jis"
 
 const (
 	defaultUSBVID             = 0x04b8
@@ -18,6 +23,7 @@ const (
 // config holds configuration for the printer connection.
 type config struct {
 	bufferSize         int
+	textEncoding       string
 	usbVID             uint16
 	usbPID             uint16
 	usbConfigNumber    int
@@ -32,6 +38,7 @@ type config struct {
 func defaultConfig() *config {
 	return &config{
 		bufferSize:         defaultBufferSize,
+		textEncoding:       defaultTextEncoding,
 		usbVID:             defaultUSBVID,
 		usbPID:             defaultUSBPID,
 		usbConfigNumber:    defaultUSBConfigNumber,
@@ -40,6 +47,14 @@ func defaultConfig() *config {
 		usbOutEndpoint:     defaultUSBOutEndpoint,
 		usbInEndpoint:      defaultUSBInEndpoint,
 		usbTransferTimeout: defaultUSBTransferTimeout,
+	}
+}
+
+func WithTextEncoding(name string) Option {
+	return func(c *config) {
+		if v := strings.TrimSpace(name); v != "" {
+			c.textEncoding = v
+		}
 	}
 }
 
