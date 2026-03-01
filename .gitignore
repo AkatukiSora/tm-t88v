@@ -28,5 +28,8 @@ go.work.sum
 .env
 
 # Editor/IDE
+
+# CLI binary
+/cmd/tmt88v/tmt88v
 # .idea/
 # .vscode/
