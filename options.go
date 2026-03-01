@@ -1,15 +1,45 @@
 package tmt88v
 
+import "time"
+
 const defaultBufferSize = 4096
+
+const (
+	defaultUSBVID             = 0x04b8
+	defaultUSBPID             = 0x0202
+	defaultUSBConfigNumber    = 1
+	defaultUSBInterface       = 0
+	defaultUSBAltSetting      = 0
+	defaultUSBOutEndpoint     = 0x01
+	defaultUSBInEndpoint      = 0x82
+	defaultUSBTransferTimeout = 5 * time.Second
+)
 
 // config holds configuration for the printer connection.
 type config struct {
-	bufferSize int
+	bufferSize         int
+	usbVID             uint16
+	usbPID             uint16
+	usbConfigNumber    int
+	usbInterfaceNumber int
+	usbAltSetting      int
+	usbOutEndpoint     uint8
+	usbInEndpoint      uint8
+	usbSerial          string
+	usbTransferTimeout time.Duration
 }
 
 func defaultConfig() *config {
 	return &config{
-		bufferSize: defaultBufferSize,
+		bufferSize:         defaultBufferSize,
+		usbVID:             defaultUSBVID,
+		usbPID:             defaultUSBPID,
+		usbConfigNumber:    defaultUSBConfigNumber,
+		usbInterfaceNumber: defaultUSBInterface,
+		usbAltSetting:      defaultUSBAltSetting,
+		usbOutEndpoint:     defaultUSBOutEndpoint,
+		usbInEndpoint:      defaultUSBInEndpoint,
+		usbTransferTimeout: defaultUSBTransferTimeout,
 	}
 }
 
@@ -21,6 +51,67 @@ func WithBufferSize(n int) Option {
 	return func(c *config) {
 		if n > 0 {
 			c.bufferSize = n
+		}
+	}
+}
+
+// WithVIDPID sets USB vendor/product IDs used by USBTransport.
+func WithVIDPID(vid, pid uint16) Option {
+	return func(c *config) {
+		if vid != 0 {
+			c.usbVID = vid
+		}
+		if pid != 0 {
+			c.usbPID = pid
+		}
+	}
+}
+
+// WithSerial selects a USB device serial number.
+func WithSerial(serial string) Option {
+	return func(c *config) {
+		c.usbSerial = serial
+	}
+}
+
+// WithUSBConfig sets the USB configuration number.
+func WithUSBConfig(number int) Option {
+	return func(c *config) {
+		if number > 0 {
+			c.usbConfigNumber = number
+		}
+	}
+}
+
+// WithUSBInterface sets the USB interface and alt-setting numbers.
+func WithUSBInterface(number, altSetting int) Option {
+	return func(c *config) {
+		if number >= 0 {
+			c.usbInterfaceNumber = number
+		}
+		if altSetting >= 0 {
+			c.usbAltSetting = altSetting
+		}
+	}
+}
+
+// WithUSBEndpoints sets USB endpoint addresses used by USBTransport.
+func WithUSBEndpoints(outAddress, inAddress uint8) Option {
+	return func(c *config) {
+		if outAddress != 0 {
+			c.usbOutEndpoint = outAddress
+		}
+		if inAddress != 0 {
+			c.usbInEndpoint = inAddress
+		}
+	}
+}
+
+// WithUSBTransferTimeout sets read/write transfer timeout for USBTransport.
+func WithUSBTransferTimeout(timeout time.Duration) Option {
+	return func(c *config) {
+		if timeout >= 0 {
+			c.usbTransferTimeout = timeout
 		}
 	}
 }

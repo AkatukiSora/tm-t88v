@@ -2,4 +2,7 @@ module github.com/AkatukiSora/tm-t88v
 
 go 1.24.0
 
-require golang.org/x/text v0.34.0 // indirect
+require (
+	github.com/google/gousb v1.1.3 // indirect
+	golang.org/x/text v0.34.0 // indirect
+)
