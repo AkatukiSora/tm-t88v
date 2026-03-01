@@ -92,6 +92,27 @@ const (
 	ErrUnrecoverable
 )
 
+func (c ErrorCode) String() string {
+	switch c {
+	case ErrNone:
+		return "none"
+	case ErrCoverOpen:
+		return "cover_open"
+	case ErrPaperEnd:
+		return "paper_end"
+	case ErrPaperNearEnd:
+		return "paper_near_end"
+	case ErrCutterJam:
+		return "cutter_jam"
+	case ErrOffline:
+		return "offline"
+	case ErrUnrecoverable:
+		return "unrecoverable"
+	default:
+		return fmt.Sprintf("unknown(%d)", c)
+	}
+}
+
 // PrinterError represents an error returned by the printer.
 type PrinterError struct {
 	Code    ErrorCode
@@ -99,7 +120,17 @@ type PrinterError struct {
 	Message string
 }
 
+var _ error = (*PrinterError)(nil)
+
 // Error implements the error interface.
 func (e *PrinterError) Error() string {
-	return fmt.Sprintf("printer error [%d]: %s", e.Code, e.Message)
+	if e == nil {
+		return "printer error <nil>"
+	}
+
+	if e.Message == "" {
+		return fmt.Sprintf("printer error [%s]", e.Code)
+	}
+
+	return fmt.Sprintf("printer error [%s]: %s", e.Code, e.Message)
 }

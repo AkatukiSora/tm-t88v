@@ -270,7 +270,7 @@ func TestPrinterErrorError(t *testing.T) {
 				Code:    ErrNone,
 				Message: "no error",
 			},
-			wantMsg: "printer error [0]: no error",
+			wantMsg: "printer error [none]: no error",
 		},
 		{
 			name: "ErrCoverOpen with message",
@@ -278,7 +278,7 @@ func TestPrinterErrorError(t *testing.T) {
 				Code:    ErrCoverOpen,
 				Message: "cover is open",
 			},
-			wantMsg: "printer error [1]: cover is open",
+			wantMsg: "printer error [cover_open]: cover is open",
 		},
 		{
 			name: "ErrPaperEnd with message",
@@ -286,7 +286,7 @@ func TestPrinterErrorError(t *testing.T) {
 				Code:    ErrPaperEnd,
 				Message: "paper is out",
 			},
-			wantMsg: "printer error [2]: paper is out",
+			wantMsg: "printer error [paper_end]: paper is out",
 		},
 		{
 			name: "ErrUnrecoverable with message",
@@ -294,7 +294,19 @@ func TestPrinterErrorError(t *testing.T) {
 				Code:    ErrUnrecoverable,
 				Message: "unrecoverable error occurred",
 			},
-			wantMsg: "printer error [6]: unrecoverable error occurred",
+			wantMsg: "printer error [unrecoverable]: unrecoverable error occurred",
+		},
+		{
+			name: "Unknown code with empty message",
+			err: &PrinterError{
+				Code: ErrorCode(99),
+			},
+			wantMsg: "printer error [unknown(99)]",
+		},
+		{
+			name:    "Nil receiver",
+			err:     nil,
+			wantMsg: "printer error <nil>",
 		},
 	}
 
