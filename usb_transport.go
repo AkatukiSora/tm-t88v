@@ -32,6 +32,11 @@ type USBTransport struct {
 
 var _ Transport = (*USBTransport)(nil)
 
+var (
+	errUSBTransportRequiresLibusb = errors.New("usb transport requires -tags libusb with system libusb-1.0")
+	errUSBTransportRequiresCGO    = errors.New("usb transport requires cgo: rebuild with CGO_ENABLED=1 and -tags libusb")
+)
+
 type usbContext interface {
 	OpenDeviceWithVIDPID(vid, pid uint16) (usbDevice, error)
 	Close() error
@@ -341,4 +346,42 @@ func containsAny(text string, terms ...string) bool {
 	}
 
 	return false
+}
+
+// USBReadinessResult holds the result of a USB readiness probe.
+type USBReadinessResult struct {
+	Ready bool
+	Code  string // canonical preflight code if not ready; empty when Ready=true
+}
+
+// ProbeUSBReadiness attempts to open the USB context and device to check readiness.
+// It returns Ready=true if the device can be opened, or Ready=false with a canonical
+// code from USBPreflightCode if it cannot. Resources are always cleaned up.
+func ProbeUSBReadiness(opts ...Option) USBReadinessResult {
+	c := defaultConfig()
+	for _, o := range opts {
+		o(c)
+	}
+
+	ctx, err := openUSBContext()
+	if err != nil {
+		return USBReadinessResult{Ready: false, Code: USBPreflightCode(err)}
+	}
+	defer ctx.Close()
+
+	return probeUSBReadinessWithContext(ctx, c)
+}
+
+// probeUSBReadinessWithContext is the testable core of ProbeUSBReadiness.
+// It accepts an already-opened usbContext so tests can inject fakes.
+func probeUSBReadinessWithContext(ctx usbContext, c *config) USBReadinessResult {
+	dev, err := ctx.OpenDeviceWithVIDPID(c.usbVID, c.usbPID)
+	if err != nil {
+		return USBReadinessResult{Ready: false, Code: USBPreflightCode(err)}
+	}
+	if dev == nil {
+		return USBReadinessResult{Ready: false, Code: usbPreflightCodeDeviceNotFound}
+	}
+	_ = dev.Close()
+	return USBReadinessResult{Ready: true, Code: ""}
 }

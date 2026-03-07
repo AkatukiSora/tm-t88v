@@ -368,3 +368,49 @@ func TestUSBPreflight_NilErrorFallsBack(t *testing.T) {
 		t.Fatalf("USBPreflightCode(nil) = %q, want %q", got, "unknown")
 	}
 }
+
+func TestUSBReadinessProbe_Ready(t *testing.T) {
+	dev := &fakeUSBDevice{serial: "TM88V-001", cfg: &fakeUSBConfig{intf: &fakeUSBInterface{}}}
+	ctx := &fakeUSBContext{device: dev}
+	result := probeUSBReadinessWithContext(ctx, defaultConfig())
+	if !result.Ready {
+		t.Fatalf("expected Ready=true, got code=%q", result.Code)
+	}
+	if result.Code != "" {
+		t.Fatalf("expected empty Code for ready result, got %q", result.Code)
+	}
+}
+
+func TestUSBReadinessProbe_PermissionDenied(t *testing.T) {
+	ctx := &fakeUSBContext{openErr: syscall.EACCES}
+	result := probeUSBReadinessWithContext(ctx, defaultConfig())
+	if result.Ready {
+		t.Fatal("expected Ready=false for permission denied")
+	}
+	if result.Code != "permission_denied" {
+		t.Fatalf("expected code=permission_denied, got %q", result.Code)
+	}
+}
+
+func TestUSBReadinessProbe_InterfaceBusy(t *testing.T) {
+	ctx := &fakeUSBContext{openErr: syscall.EBUSY}
+	result := probeUSBReadinessWithContext(ctx, defaultConfig())
+	if result.Ready {
+		t.Fatal("expected Ready=false for interface busy")
+	}
+	if result.Code != "interface_busy" {
+		t.Fatalf("expected code=interface_busy, got %q", result.Code)
+	}
+}
+
+func TestUSBReadinessProbe_DeviceNotFound(t *testing.T) {
+	// fakeUSBContext with nil device simulates device not found
+	ctx := &fakeUSBContext{} // device is nil
+	result := probeUSBReadinessWithContext(ctx, defaultConfig())
+	if result.Ready {
+		t.Fatal("expected Ready=false for device not found")
+	}
+	if result.Code != "device_not_found" {
+		t.Fatalf("expected code=device_not_found, got %q", result.Code)
+	}
+}
