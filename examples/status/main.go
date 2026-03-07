@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 
 	"github.com/AkatukiSora/tm-t88v"
 )
@@ -29,6 +30,12 @@ func main() {
 	}()
 
 	// Query and print the current status bits from the printer.
+	if strings.HasPrefix(devicePath, "/dev/usb/lp") {
+		fmt.Fprintln(os.Stderr, "WARNING: status polling requires bidirectional USB communication.")
+		fmt.Fprintln(os.Stderr, "The usblp driver (/dev/usb/lp*) does not support reading responses.")
+		fmt.Fprintln(os.Stderr, "Build with -tags libusb and use the USB transport for status queries.")
+	}
+
 	status, err := p.Status()
 	if err != nil {
 		log.Fatalf("read printer status: %v", err)

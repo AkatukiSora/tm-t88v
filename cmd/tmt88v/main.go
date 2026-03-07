@@ -476,6 +476,9 @@ func runPrintCommand(cfg globalOptions, action func(*tmt88v.Printer) error) erro
 
 func readStatus(cfg globalOptions) (tmt88v.Status, error) {
 	var status tmt88v.Status
+	if !cfg.usb && strings.HasPrefix(cfg.device, "/dev/usb/lp") {
+		fmt.Fprintln(os.Stderr, "WARNING: status requires USB transport (usblp does not support bidirectional reads). Use -u flag with libusb build.")
+	}
 
 	err := withPrinter(cfg, func(p *tmt88v.Printer) error {
 		s, err := p.Status()
@@ -519,7 +522,6 @@ func runTestPrint(cfg globalOptions) error {
 			Text("Text: Hello from tm-t88v CLI").
 			Barcode(escpos.BarcodeCODE128, "{B123456789").
 			QRCode("https://github.com/AkatukiSora/tm-t88v").
-			Feed(2).
 			Cut().
 			Print(); err != nil {
 			return fmt.Errorf("print test receipt: %w", err)
