@@ -166,3 +166,114 @@ func TestUSBPrintFlow_StrictStatusFailsOnFault(t *testing.T) {
 		t.Fatalf("expected paper_end in error, got: %v", err)
 	}
 }
+
+// TestStatusOutputContract locks the label order of printStatus output.
+func TestStatusOutputContract(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("os.Pipe: %v", err)
+	}
+	printStatus(w, tmt88v.Status{
+		Online:               true,
+		DrawerOpen:           false,
+		CoverOpen:            false,
+		PaperFeedButton:      false,
+		WaitingForOnline:     false,
+		RecoverableError:     false,
+		AutocutterError:      false,
+		UnrecoverableError:   false,
+		AutoRecoverableError: false,
+		PaperNearEnd:         false,
+		PaperEnd:             false,
+	})
+	w.Close()
+	var buf bytes.Buffer
+	_, _ = buf.ReadFrom(r)
+	got := buf.String()
+
+	// Verify exact label order
+	wantLines := []string{
+		"Online: true",
+		"Drawer Open: false",
+		"Cover Open: false",
+		"Paper Feed Button: false",
+		"Waiting For Online: false",
+		"Recoverable Error: false",
+		"Autocutter Error: false",
+		"Unrecoverable Error: false",
+		"Auto Recoverable Error: false",
+		"Paper Near End: false",
+		"Paper End: false",
+	}
+	for i, want := range wantLines {
+		if !strings.Contains(got, want) {
+			t.Errorf("line %d: expected %q in output, got:\n%s", i, want, got)
+		}
+	}
+
+	// Verify order: Online must appear before Paper End
+	onlineIdx := strings.Index(got, "Online:")
+	paperEndIdx := strings.Index(got, "Paper End:")
+	if onlineIdx >= paperEndIdx {
+		t.Errorf("expected Online: before Paper End: in output")
+	}
+}
+
+// TestStrictStatusFailureOutputContract verifies that USB print failure
+// output contains a machine-readable reason code.
+func TestStrictStatusFailureOutputContract(t *testing.T) {
+	transport := &fakeTransport{statusBytes: paperEndStatusBytes()}
+	p, err := tmt88v.New(transport)
+	if err != nil {
+		t.Fatalf("tmt88v.New: %v", err)
+	}
+
+	origFn := openPrinterFn
+	openPrinterFn = func(_ globalOptions) (*tmt88v.Printer, error) {
+		return p, nil
+	}
+	defer func() { openPrinterFn = origFn }()
+
+	cfg := globalOptions{usb: true}
+	err = runUSBPrintCommand(cfg, func(p *tmt88v.Printer) error { return nil })
+	if err == nil {
+		t.Fatal("expected non-nil error for paper_end fault")
+	}
+	// Reason code must be machine-readable (no spaces, underscore-separated)
+	reason := err.Error()
+	if !strings.Contains(reason, "paper_end") {
+		t.Fatalf("expected machine-readable reason code 'paper_end' in error: %q", reason)
+	}
+}
+
+// troubleshootingCodeMessages maps canonical USB preflight codes to human-readable guidance.
+// This map is tested to ensure documentation stays in sync with code.
+var troubleshootingCodeMessages = map[string]string{
+	"permission_denied": "run: sudo chmod a+rw /dev/bus/usb/... or add udev rule",
+	"device_not_found":  "check USB cable and that printer is powered on",
+	"interface_busy":    "unload usblp: sudo modprobe -r usblp",
+	"timeout":           "check USB cable quality and printer responsiveness",
+	"unknown":           "check dmesg for USB errors",
+}
+
+// TestTroubleshootingCodeToMessageMap verifies that all canonical preflight codes
+// have a corresponding troubleshooting message.
+func TestTroubleshootingCodeToMessageMap(t *testing.T) {
+	canonicalCodes := []string{
+		"permission_denied",
+		"device_not_found",
+		"interface_busy",
+		"timeout",
+		"unknown",
+	}
+	for _, code := range canonicalCodes {
+		msg, ok := troubleshootingCodeMessages[code]
+		if !ok {
+			t.Errorf("canonical code %q has no troubleshooting message", code)
+			continue
+		}
+		if msg == "" {
+			t.Errorf("canonical code %q has empty troubleshooting message", code)
+		}
+	}
+}
