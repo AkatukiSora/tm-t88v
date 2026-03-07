@@ -1,6 +1,7 @@
 package tmt88v
 
 import (
+	"os"
 	"strings"
 	"time"
 )
@@ -24,6 +25,8 @@ const (
 // config holds configuration for the printer connection.
 type config struct {
 	bufferSize         int
+	fileOpenFlags      int
+	fileSyscallWrite   int
 	textEncoding       string
 	paperWidth         int
 	dithering          bool
@@ -41,6 +44,8 @@ type config struct {
 func defaultConfig() *config {
 	return &config{
 		bufferSize:         defaultBufferSize,
+		fileOpenFlags:      0,
+		fileSyscallWrite:   -1,
 		textEncoding:       defaultTextEncoding,
 		paperWidth:         defaultPaperWidth,
 		usbVID:             defaultUSBVID,
@@ -71,6 +76,36 @@ func WithBufferSize(n int) Option {
 		if n > 0 {
 			c.bufferSize = n
 		}
+	}
+}
+
+// WithFileOpenMode sets os.OpenFile flags used by FileTransport.
+// Use os.O_WRONLY for write-only devices like /dev/usb/lp0.
+func WithFileOpenMode(flags int) Option {
+	return func(c *config) {
+		if flags&(os.O_WRONLY|os.O_RDWR) == 0 {
+			return
+		}
+		c.fileOpenFlags = flags
+	}
+}
+
+// WithFileWriteOnly is a shorthand for WithFileOpenMode(os.O_WRONLY).
+func WithFileWriteOnly() Option {
+	return WithFileOpenMode(os.O_WRONLY)
+}
+
+// WithFileSyscallWrite forces FileTransport to use syscall.Write.
+func WithFileSyscallWrite() Option {
+	return func(c *config) {
+		c.fileSyscallWrite = 1
+	}
+}
+
+// WithFileNoSyscallWrite disables syscall.Write in FileTransport.
+func WithFileNoSyscallWrite() Option {
+	return func(c *config) {
+		c.fileSyscallWrite = 0
 	}
 }
 
