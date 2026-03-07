@@ -59,7 +59,7 @@ func TestReceiptFullChain(t *testing.T) {
 	want = append(want, escpos.BuildQRCode(escpos.QRModel2, 6, escpos.QRECM, []byte("PAYLOAD")).Bytes()...)
 	want = append(want, escpos.RasterImage(escpos.ImageModeNormal, 1, 1, []byte{0xFF}).Bytes()...)
 	want = append(want, escpos.FeedLines(2).Bytes()...)
-	want = append(want, escpos.FullCut().Bytes()...)
+	want = append(want, escpos.FeedAndFullCut(6).Bytes()...)
 
 	if got := transport.allWrites(); !bytes.Equal(got, want) {
 		t.Fatalf("full chain writes mismatch: got %v, want %v", got, want)

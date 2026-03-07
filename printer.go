@@ -21,6 +21,7 @@ const (
 	defaultQRCodeSize        = 6
 	defaultOpenDrawerOnTime  = 48
 	defaultOpenDrawerOffTime = 120
+	defaultCutFeedLines      = 6
 	printerIDReadBufferSize  = 256
 )
 
@@ -96,6 +97,16 @@ func (p *Printer) PrintText(text string) error {
 	return p.writeCommand(encoded)
 }
 
+func (p *Printer) Raw(data []byte) error {
+	if err := p.ensureReady(); err != nil {
+		return err
+	}
+	if len(data) == 0 {
+		return nil
+	}
+	return p.writeCommand(data)
+}
+
 func (p *Printer) SetAlignment(alignment escpos.Alignment) error {
 	return p.writeCommand(escpos.SetAlignment(alignment).Bytes())
 }
@@ -162,11 +173,11 @@ func (p *Printer) PrintImageFromRaster(r imaging.Raster, mode escpos.ImageMode) 
 }
 
 func (p *Printer) Cut() error {
-	return p.writeCommand(escpos.FullCut().Bytes())
+	return p.writeCommand(escpos.FeedAndFullCut(defaultCutFeedLines).Bytes())
 }
 
 func (p *Printer) PartialCut() error {
-	return p.writeCommand(escpos.PartialCut().Bytes())
+	return p.writeCommand(escpos.FeedAndPartialCut(defaultCutFeedLines).Bytes())
 }
 
 func (p *Printer) OpenDrawer() error {
@@ -175,13 +186,6 @@ func (p *Printer) OpenDrawer() error {
 
 func (p *Printer) SetFont(f escpos.Font) error {
 	return p.writeCommand(escpos.SelectFont(f).Bytes())
-}
-
-func (p *Printer) FeedAndCut() error {
-	if err := p.Feed(3); err != nil {
-		return err
-	}
-	return p.Cut()
 }
 
 // PrintImage converts an image.Image to a raster image and prints it.

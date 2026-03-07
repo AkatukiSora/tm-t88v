@@ -211,8 +211,8 @@ func TestPrinterBarcodeQRCodeImageAndDeviceControl(t *testing.T) {
 	want = append(want, escpos.BuildQRCode(escpos.QRModel2, 6, escpos.QRECM, []byte("OK")).Bytes()...)
 	want = append(want, escpos.RasterImage(escpos.ImageModeNormal, 1, 2, []byte{0x80, 0x40}).Bytes()...)
 	want = append(want, escpos.RasterImage(escpos.ImageModeDoubleWidth, 1, 2, []byte{0x10, 0x20}).Bytes()...)
-	want = append(want, escpos.FullCut().Bytes()...)
-	want = append(want, escpos.PartialCut().Bytes()...)
+	want = append(want, escpos.FeedAndFullCut(defaultCutFeedLines).Bytes()...)
+	want = append(want, escpos.FeedAndPartialCut(defaultCutFeedLines).Bytes()...)
 	want = append(want, escpos.PulseDrawer(escpos.DrawerPin2, 48, 120).Bytes()...)
 
 	if got := transport.allWrites(); !bytes.Equal(got, want) {
@@ -338,23 +338,6 @@ func TestPrinterSetFont(t *testing.T) {
 	want := escpos.SelectFont(escpos.FontB).Bytes()
 	if got := transport.allWrites(); !bytes.Equal(got, want) {
 		t.Fatalf("SetFont writes: got %v, want %v", got, want)
-	}
-}
-
-func TestPrinterFeedAndCut(t *testing.T) {
-	transport := &mockPrinterTransport{}
-	p, err := New(transport)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-
-	if err := p.FeedAndCut(); err != nil {
-		t.Fatalf("FeedAndCut: %v", err)
-	}
-
-	// FeedAndCut = Feed(3) + Cut(); verify non-empty output
-	if len(transport.allWrites()) == 0 {
-		t.Fatal("FeedAndCut: no bytes written")
 	}
 }
 
