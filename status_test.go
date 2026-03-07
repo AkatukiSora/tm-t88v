@@ -322,3 +322,41 @@ func TestPrinterErrorError(t *testing.T) {
 		})
 	}
 }
+
+func TestStrictStatusEvaluator_AllClear(t *testing.T) {
+	s := Status{Online: true}
+	ok, reason := EvaluateStatus(s)
+	if !ok {
+		t.Fatalf("expected ok=true for all-clear status, got reason=%q", reason)
+	}
+	if reason != "" {
+		t.Fatalf("expected empty reason for all-clear, got %q", reason)
+	}
+}
+
+func TestStrictStatusEvaluator_FaultMatrix(t *testing.T) {
+	tests := []struct {
+		name   string
+		status Status
+		want   string
+	}{
+		{"offline", Status{Online: false}, "offline"},
+		{"cover_open", Status{Online: true, CoverOpen: true}, "cover_open"},
+		{"paper_end", Status{Online: true, PaperEnd: true}, "paper_end"},
+		{"recoverable_error", Status{Online: true, RecoverableError: true}, "recoverable_error"},
+		{"autocutter_error", Status{Online: true, AutocutterError: true}, "autocutter_error"},
+		{"unrecoverable_error", Status{Online: true, UnrecoverableError: true}, "unrecoverable_error"},
+		{"auto_recoverable_error", Status{Online: true, AutoRecoverableError: true}, "auto_recoverable_error"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ok, reason := EvaluateStatus(tt.status)
+			if ok {
+				t.Fatalf("expected ok=false for %s", tt.name)
+			}
+			if reason != tt.want {
+				t.Fatalf("EvaluateStatus reason = %q, want %q", reason, tt.want)
+			}
+		})
+	}
+}

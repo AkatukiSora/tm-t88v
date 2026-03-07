@@ -416,7 +416,7 @@ func openPrinter(cfg globalOptions) (*tmt88v.Printer, error) {
 	if cfg.usb {
 		transport, err := tmt88v.OpenUSB()
 		if err != nil {
-			return nil, fmt.Errorf("open USB transport: %w", err)
+			return nil, formatUSBOpenError(err)
 		}
 
 		printer, err := tmt88v.New(transport)
@@ -436,8 +436,15 @@ func openPrinter(cfg globalOptions) (*tmt88v.Printer, error) {
 	return printer, nil
 }
 
+func formatUSBOpenError(err error) error {
+	return fmt.Errorf("open USB transport code=%s: %w", tmt88v.USBPreflightCode(err), err)
+}
+
+// openPrinterFn is the function used to open a printer. It can be overridden in tests.
+var openPrinterFn = openPrinter
+
 func withPrinter(cfg globalOptions, fn func(*tmt88v.Printer) error) (err error) {
-	p, err := openPrinter(cfg)
+	p, err := openPrinterFn(cfg)
 	if err != nil {
 		return err
 	}
@@ -457,6 +464,9 @@ func withPrinter(cfg globalOptions, fn func(*tmt88v.Printer) error) (err error) 
 }
 
 func runPrintCommand(cfg globalOptions, action func(*tmt88v.Printer) error) error {
+	if cfg.usb {
+		return runUSBPrintCommand(cfg, action)
+	}
 	return withPrinter(cfg, func(p *tmt88v.Printer) error {
 		if err := p.Init(); err != nil {
 			return fmt.Errorf("initialize printer: %w", err)
@@ -474,12 +484,41 @@ func runPrintCommand(cfg globalOptions, action func(*tmt88v.Printer) error) erro
 	})
 }
 
+// runUSBPrintCommand runs a print action via USB transport and performs strict
+// post-print status verification using EvaluateStatus. It returns a non-zero
+// error with a machine-readable reason code if the printer reports a fault.
+func runUSBPrintCommand(cfg globalOptions, action func(*tmt88v.Printer) error) error {
+	return withPrinter(cfg, func(p *tmt88v.Printer) error {
+		if err := p.Init(); err != nil {
+			return fmt.Errorf("initialize printer: %w", err)
+		}
+
+		if err := action(p); err != nil {
+			return err
+		}
+
+		if err := p.Flush(); err != nil {
+			return fmt.Errorf("flush printer: %w", err)
+		}
+
+		status, err := p.Status()
+		if err != nil {
+			return fmt.Errorf("post-print status check: %w", err)
+		}
+		if ok, reason := tmt88v.EvaluateStatus(status); !ok {
+			return fmt.Errorf("post-print status fault: %s", reason)
+		}
+
+		return nil
+	})
+}
+
 func readStatus(cfg globalOptions) (tmt88v.Status, error) {
-	var status tmt88v.Status
 	if !cfg.usb && strings.HasPrefix(cfg.device, "/dev/usb/lp") {
-		fmt.Fprintln(os.Stderr, "WARNING: status requires USB transport (usblp does not support bidirectional reads). Use -u flag with libusb build.")
+		return tmt88v.Status{}, fmt.Errorf("status requires USB transport: device %q is a usblp path; re-run with -u flag and a libusb build", cfg.device)
 	}
 
+	var status tmt88v.Status
 	err := withPrinter(cfg, func(p *tmt88v.Printer) error {
 		s, err := p.Status()
 		if err != nil {
@@ -510,11 +549,7 @@ func printStatus(out *os.File, status tmt88v.Status) {
 }
 
 func runTestPrint(cfg globalOptions) error {
-	return withPrinter(cfg, func(p *tmt88v.Printer) error {
-		if err := p.Init(); err != nil {
-			return fmt.Errorf("initialize printer: %w", err)
-		}
-
+	return runPrintCommand(cfg, func(p *tmt88v.Printer) error {
 		if err := p.Receipt().
 			Header("TM-T88V Test Print").
 			Text(time.Now().Format(time.RFC3339)).
@@ -526,7 +561,6 @@ func runTestPrint(cfg globalOptions) error {
 			Print(); err != nil {
 			return fmt.Errorf("print test receipt: %w", err)
 		}
-
 		return nil
 	})
 }
