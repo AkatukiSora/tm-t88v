@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"os"
+	"strings"
 
 	"github.com/AkatukiSora/tm-t88v"
 )
@@ -10,10 +11,26 @@ import (
 const defaultDevicePath = "/dev/usb/lp0"
 
 func main() {
+	args := os.Args[1:]
+	tag := "TEST"
+	for len(args) > 0 {
+		switch {
+		case strings.EqualFold(args[0], "-tag"):
+			if len(args) < 2 {
+				log.Fatal("-tag requires a value")
+			}
+			tag = args[1]
+			args = args[2:]
+		default:
+			goto argsDone
+		}
+	}
+argsDone:
+
 	// Resolve the printer device path from the first argument.
 	devicePath := defaultDevicePath
-	if len(os.Args) > 1 {
-		devicePath = os.Args[1]
+	if len(args) > 0 {
+		devicePath = args[0]
 	}
 
 	// Open and close the printer connection.
@@ -31,6 +48,11 @@ func main() {
 	if err := p.Init(); err != nil {
 		log.Fatalf("initialize printer: %v", err)
 	}
+	if tag != "" {
+		if err := p.PrintText("[" + tag + "]\n"); err != nil {
+			log.Fatalf("print tag: %v", err)
+		}
+	}
 	if err := p.PrintText("Hello from tm-t88v basic example\n"); err != nil {
 		log.Fatalf("print text: %v", err)
 	}
@@ -38,16 +60,7 @@ func main() {
 		log.Fatalf("print text: %v", err)
 	}
 
-	// Feed and cut so the output is easy to tear off.
-	if err := p.Feed(2); err != nil {
-		log.Fatalf("feed paper: %v", err)
-	}
 	if err := p.Cut(); err != nil {
-		log.Fatalf("cut paper: %v", err)
-	}
-
-	// Flush buffered commands to the printer device.
-	if err := p.Flush(); err != nil {
-		log.Fatalf("flush printer: %v", err)
+		log.Fatalf("cut: %v", err)
 	}
 }
