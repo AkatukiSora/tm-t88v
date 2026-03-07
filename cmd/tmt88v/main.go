@@ -440,8 +440,11 @@ func formatUSBOpenError(err error) error {
 	return fmt.Errorf("open USB transport code=%s: %w", tmt88v.USBPreflightCode(err), err)
 }
 
+// openPrinterFn is the function used to open a printer. It can be overridden in tests.
+var openPrinterFn = openPrinter
+
 func withPrinter(cfg globalOptions, fn func(*tmt88v.Printer) error) (err error) {
-	p, err := openPrinter(cfg)
+	p, err := openPrinterFn(cfg)
 	if err != nil {
 		return err
 	}
@@ -461,6 +464,9 @@ func withPrinter(cfg globalOptions, fn func(*tmt88v.Printer) error) (err error) 
 }
 
 func runPrintCommand(cfg globalOptions, action func(*tmt88v.Printer) error) error {
+	if cfg.usb {
+		return runUSBPrintCommand(cfg, action)
+	}
 	return withPrinter(cfg, func(p *tmt88v.Printer) error {
 		if err := p.Init(); err != nil {
 			return fmt.Errorf("initialize printer: %w", err)
@@ -472,6 +478,35 @@ func runPrintCommand(cfg globalOptions, action func(*tmt88v.Printer) error) erro
 
 		if err := p.Flush(); err != nil {
 			return fmt.Errorf("flush printer: %w", err)
+		}
+
+		return nil
+	})
+}
+
+// runUSBPrintCommand runs a print action via USB transport and performs strict
+// post-print status verification using EvaluateStatus. It returns a non-zero
+// error with a machine-readable reason code if the printer reports a fault.
+func runUSBPrintCommand(cfg globalOptions, action func(*tmt88v.Printer) error) error {
+	return withPrinter(cfg, func(p *tmt88v.Printer) error {
+		if err := p.Init(); err != nil {
+			return fmt.Errorf("initialize printer: %w", err)
+		}
+
+		if err := action(p); err != nil {
+			return err
+		}
+
+		if err := p.Flush(); err != nil {
+			return fmt.Errorf("flush printer: %w", err)
+		}
+
+		status, err := p.Status()
+		if err != nil {
+			return fmt.Errorf("post-print status check: %w", err)
+		}
+		if ok, reason := tmt88v.EvaluateStatus(status); !ok {
+			return fmt.Errorf("post-print status fault: %s", reason)
 		}
 
 		return nil
@@ -514,11 +549,7 @@ func printStatus(out *os.File, status tmt88v.Status) {
 }
 
 func runTestPrint(cfg globalOptions) error {
-	return withPrinter(cfg, func(p *tmt88v.Printer) error {
-		if err := p.Init(); err != nil {
-			return fmt.Errorf("initialize printer: %w", err)
-		}
-
+	return runPrintCommand(cfg, func(p *tmt88v.Printer) error {
 		if err := p.Receipt().
 			Header("TM-T88V Test Print").
 			Text(time.Now().Format(time.RFC3339)).
@@ -530,7 +561,6 @@ func runTestPrint(cfg globalOptions) error {
 			Print(); err != nil {
 			return fmt.Errorf("print test receipt: %w", err)
 		}
-
 		return nil
 	})
 }
