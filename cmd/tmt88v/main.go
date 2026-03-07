@@ -479,11 +479,11 @@ func runPrintCommand(cfg globalOptions, action func(*tmt88v.Printer) error) erro
 }
 
 func readStatus(cfg globalOptions) (tmt88v.Status, error) {
-	var status tmt88v.Status
 	if !cfg.usb && strings.HasPrefix(cfg.device, "/dev/usb/lp") {
-		fmt.Fprintln(os.Stderr, "WARNING: status requires USB transport (usblp does not support bidirectional reads). Use -u flag with libusb build.")
+		return tmt88v.Status{}, fmt.Errorf("status requires USB transport: device %q is a usblp path; re-run with -u flag and a libusb build", cfg.device)
 	}
 
+	var status tmt88v.Status
 	err := withPrinter(cfg, func(p *tmt88v.Printer) error {
 		s, err := p.Status()
 		if err != nil {
