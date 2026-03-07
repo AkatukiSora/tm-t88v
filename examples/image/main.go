@@ -60,9 +60,8 @@ func main() {
 		log.Fatalf("print image raster: %v", err)
 	}
 
-	// Feed and flush to ensure output is sent.
-	if err := p.Feed(2); err != nil {
-		log.Fatalf("feed paper: %v", err)
+	if err := p.Cut(); err != nil {
+		log.Fatalf("cut paper: %v", err)
 	}
 	if err := p.Flush(); err != nil {
 		log.Fatalf("flush printer: %v", err)

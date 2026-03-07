@@ -47,10 +47,6 @@ func main() {
 		log.Fatalf("print QR code: %v", err)
 	}
 
-	// Feed, cut, and flush to complete the sample output.
-	if err := p.Feed(2); err != nil {
-		log.Fatalf("feed paper: %v", err)
-	}
 	if err := p.Cut(); err != nil {
 		log.Fatalf("cut paper: %v", err)
 	}

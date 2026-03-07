@@ -42,7 +42,6 @@ func main() {
 		Separator("-").
 		Bold("TOTAL                  $5.50").
 		Center("Thank you!").
-		Feed(2).
 		Cut().
 		Print(); err != nil {
 		log.Fatalf("print receipt: %v", err)
