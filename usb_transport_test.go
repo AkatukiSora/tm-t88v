@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -302,5 +304,67 @@ func TestUSBTransportCloseAggregatesErrors(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "close usb config") || !strings.Contains(err.Error(), "close usb device") || !strings.Contains(err.Error(), "close usb context") {
 		t.Fatalf("unexpected close error: %v", err)
+	}
+}
+
+func TestUSBPreflight_ClassifiesKnownErrors(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{
+			name: "permission denied via wrapped open failure",
+			err:  fmt.Errorf("open usb device %04x:%04x: %w", defaultUSBVID, defaultUSBPID, syscall.EACCES),
+			want: "permission_denied",
+		},
+		{
+			name: "device not found via wrapped claim failure",
+			err:  fmt.Errorf("claim usb interface %d alt %d: %w", defaultUSBInterface, defaultUSBAltSetting, syscall.ENODEV),
+			want: "device_not_found",
+		},
+		{
+			name: "interface busy via wrapped claim failure",
+			err:  fmt.Errorf("claim usb interface %d alt %d: %w", defaultUSBInterface, defaultUSBAltSetting, syscall.EBUSY),
+			want: "interface_busy",
+		},
+		{
+			name: "timeout via wrapped read failure",
+			err:  fmt.Errorf("usb read: %w", context.DeadlineExceeded),
+			want: "timeout",
+		},
+		{
+			name: "permission denied via wrapped libusb text",
+			err:  fmt.Errorf("open usb device %04x:%04x: %w", defaultUSBVID, defaultUSBPID, errors.New("LIBUSB_ERROR_ACCESS")),
+			want: "permission_denied",
+		},
+		{
+			name: "timeout via wrapped libusb text",
+			err:  fmt.Errorf("open usb device %04x:%04x: %w", defaultUSBVID, defaultUSBPID, errors.New("libusb_error_timeout")),
+			want: "timeout",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := USBPreflightCode(tt.err)
+			if got != tt.want {
+				t.Fatalf("USBPreflightCode(%v) = %q, want %q", tt.err, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestUSBPreflight_UnknownErrorFallsBack(t *testing.T) {
+	err := fmt.Errorf("open usb device %04x:%04x: %w", defaultUSBVID, defaultUSBPID, errors.New("boom"))
+	got := USBPreflightCode(err)
+	if got != "unknown" {
+		t.Fatalf("USBPreflightCode(%v) = %q, want %q", err, got, "unknown")
+	}
+}
+
+func TestUSBPreflight_NilErrorFallsBack(t *testing.T) {
+	if got := USBPreflightCode(nil); got != "unknown" {
+		t.Fatalf("USBPreflightCode(nil) = %q, want %q", got, "unknown")
 	}
 }

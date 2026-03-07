@@ -4,7 +4,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"strings"
+	"syscall"
 	"time"
+)
+
+const (
+	usbPreflightCodePermissionDenied = "permission_denied"
+	usbPreflightCodeDeviceNotFound   = "device_not_found"
+	usbPreflightCodeInterfaceBusy    = "interface_busy"
+	usbPreflightCodeTimeout          = "timeout"
+	usbPreflightCodeUnknown          = "unknown"
 )
 
 // USBTransport implements Transport using USB bulk endpoints.
@@ -272,4 +284,61 @@ func validateEndpointAddress(address uint8, in bool) error {
 
 func endpointNumber(address uint8) int {
 	return int(address & 0x0f)
+}
+
+func USBPreflightCode(err error) string {
+	if err == nil {
+		return usbPreflightCodeUnknown
+	}
+
+	if errors.Is(err, fs.ErrPermission) ||
+		errors.Is(err, os.ErrPermission) ||
+		errors.Is(err, syscall.EACCES) ||
+		errors.Is(err, syscall.EPERM) {
+		return usbPreflightCodePermissionDenied
+	}
+
+	if errors.Is(err, fs.ErrNotExist) ||
+		errors.Is(err, os.ErrNotExist) ||
+		errors.Is(err, syscall.ENOENT) ||
+		errors.Is(err, syscall.ENODEV) ||
+		errors.Is(err, syscall.ENXIO) {
+		return usbPreflightCodeDeviceNotFound
+	}
+
+	if errors.Is(err, syscall.EBUSY) {
+		return usbPreflightCodeInterfaceBusy
+	}
+
+	if errors.Is(err, context.DeadlineExceeded) ||
+		errors.Is(err, os.ErrDeadlineExceeded) ||
+		errors.Is(err, syscall.ETIMEDOUT) {
+		return usbPreflightCodeTimeout
+	}
+
+	errText := strings.ToLower(err.Error())
+	if containsAny(errText, "permission denied", "operation not permitted", "libusb_error_access", "bad access") {
+		return usbPreflightCodePermissionDenied
+	}
+	if containsAny(errText, "no such file", "no such device", "not found", "libusb_error_not_found", "libusb_error_no_device") {
+		return usbPreflightCodeDeviceNotFound
+	}
+	if containsAny(errText, "resource busy", "device or resource busy", "libusb_error_busy") {
+		return usbPreflightCodeInterfaceBusy
+	}
+	if containsAny(errText, "timeout", "timed out", "libusb_error_timeout") {
+		return usbPreflightCodeTimeout
+	}
+
+	return usbPreflightCodeUnknown
+}
+
+func containsAny(text string, terms ...string) bool {
+	for _, term := range terms {
+		if strings.Contains(text, term) {
+			return true
+		}
+	}
+
+	return false
 }

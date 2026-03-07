@@ -416,7 +416,7 @@ func openPrinter(cfg globalOptions) (*tmt88v.Printer, error) {
 	if cfg.usb {
 		transport, err := tmt88v.OpenUSB()
 		if err != nil {
-			return nil, fmt.Errorf("open USB transport: %w", err)
+			return nil, formatUSBOpenError(err)
 		}
 
 		printer, err := tmt88v.New(transport)
@@ -434,6 +434,10 @@ func openPrinter(cfg globalOptions) (*tmt88v.Printer, error) {
 	}
 
 	return printer, nil
+}
+
+func formatUSBOpenError(err error) error {
+	return fmt.Errorf("open USB transport code=%s: %w", tmt88v.USBPreflightCode(err), err)
 }
 
 func withPrinter(cfg globalOptions, fn func(*tmt88v.Printer) error) (err error) {
