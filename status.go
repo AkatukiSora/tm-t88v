@@ -134,3 +134,26 @@ func (e *PrinterError) Error() string {
 
 	return fmt.Sprintf("printer error [%s]: %s", e.Code, e.Message)
 }
+
+// EvaluateStatus returns ok=true when the printer reports no fault conditions.
+// If ok is false, reason contains a stable machine-readable identifier.
+// PaperNearEnd is treated as a warning only and does not cause ok=false.
+func EvaluateStatus(s Status) (ok bool, reason string) {
+	switch {
+	case !s.Online:
+		return false, "offline"
+	case s.CoverOpen:
+		return false, "cover_open"
+	case s.PaperEnd:
+		return false, "paper_end"
+	case s.RecoverableError:
+		return false, "recoverable_error"
+	case s.AutocutterError:
+		return false, "autocutter_error"
+	case s.UnrecoverableError:
+		return false, "unrecoverable_error"
+	case s.AutoRecoverableError:
+		return false, "auto_recoverable_error"
+	}
+	return true, ""
+}
